@@ -33,6 +33,7 @@ ACTIVITY_LABELS = {
     "env_exported": "Exported environment file", "file_downloaded": "Downloaded file", "data_exported": "Exported all data",
     "extension_credential_filled": "Filled credentials from extension",
     "extension_credential_saved": "Saved login from extension", "extension_credential_updated": "Updated password from extension",
+    "sso_linked": "Linked single sign-on", "sso_unlinked": "Unlinked single sign-on",
 }
 
 
@@ -658,6 +659,23 @@ RU = {
     "Line {n}: expected KEY=value": "Строка {n}: ожидается KEY=value",
     "Line {n}: invalid variable name": "Строка {n}: недопустимое имя переменной",
     "Close menu": "Закрыть меню", "Open record": "Открыть запись", "Open menu": "Открыть меню", "Menu": "Меню",
+    "Single sign-on is unavailable right now. Sign in with your password.": "Единый вход сейчас недоступен. Войдите с паролем.",
+    "Single sign-on failed. Try again or sign in with your password.": "Не удалось выполнить единый вход. Повторите попытку или войдите с паролем.",
+    "This single sign-on account is already linked to another mVault account.": "Эта учётная запись единого входа уже привязана к другой учётной записи mVault.",
+    "Single sign-on account linked.": "Учётная запись единого входа привязана.",
+    "Single sign-on account unlinked.": "Учётная запись единого входа отвязана.",
+    "No mVault account is linked to this single sign-on account. Sign in with your password and link it in Settings.": "К этой учётной записи единого входа не привязана учётная запись mVault. Войдите с паролем и привяжите её в настройках.",
+    "Administrators sign in with their password.": "Администраторы входят с паролем.",
+    "or": "или",
+    "Sign in with": "Войти через",
+    "Single sign-on": "Единый вход",
+    "Your account is linked. You can sign in with": "Ваша учётная запись привязана. Можно входить через",
+    "Unlink": "Отвязать",
+    "Link your account to sign in with": "Привяжите учётную запись, чтобы входить через",
+    "The e-mail addresses do not need to match.": "Адреса электронной почты могут не совпадать.",
+    "Link account": "Привязать учётную запись",
+    "Linked single sign-on": "Привязан единый вход",
+    "Unlinked single sign-on": "Отвязан единый вход",
 }
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")

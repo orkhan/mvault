@@ -30,6 +30,19 @@ class Command(BaseCommand):
                     problems.append(f"Bucket {bucket} ({label}) is not reachable: {exc}")
         else:
             self.stdout.write("Object storage: not configured (icons, avatars and file records are disabled)")
+        if settings.OIDC_ISSUER:
+            self.stdout.write(f"Single sign-on: {settings.OIDC_PROVIDER_NAME} at {settings.OIDC_ISSUER}")
+            if not (settings.OIDC_CLIENT_ID and settings.OIDC_CLIENT_SECRET):
+                problems.append("MVAULT_OIDC_ISSUER is set but MVAULT_OIDC_CLIENT_ID or MVAULT_OIDC_CLIENT_SECRET is missing; single sign-on is off.")
+            else:
+                from mvault_app import oidc
+                try:
+                    oidc.discovery()
+                    self.stdout.write("  discovery:    ok")
+                except oidc.OIDCError as exc:
+                    problems.append(f"Single sign-on discovery failed: {exc}")
+        else:
+            self.stdout.write("Single sign-on: off")
         if not settings.BASE_URL:
             problems.append("MVAULT_BASE_URL is not set; set it to the public URL so cookies, CSRF and hosts are configured correctly.")
         elif not settings.HTTPS_BASE:

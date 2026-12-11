@@ -25,7 +25,7 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
 from .decorators import admin_required, member_required
 from .forms import LoginForm, MemberCreateForm, ProjectForm, FolderForm, RecordForm, SetTemporaryPasswordForm
-from . import storage, throttle
+from . import oidc, storage, throttle
 from .models import Attachment, AuditEvent, Folder, Project, ProjectShare, Record, RecordShare, User, record_audit
 from .utils import parse_env, env_value_type, export_env, file_sha256, human_size, pretty_json, save_revision
 
@@ -137,6 +137,114 @@ def login_view(request):
             throttle.record_failure(email, ip)
             form.add_error(None, "Email or password is incorrect.")
     return render(request, "mvault/login.html", {"form": form})
+
+
+def oidc_login(request):
+    if not oidc.enabled():
+        raise Http404
+    if request.user.is_authenticated:
+        return redirect("admin_dashboard" if request.user.is_admin else "dashboard")
+    try:
+        return redirect(oidc.authorization_url(request, "login"))
+    except oidc.OIDCError as exc:
+        logger.warning("Single sign-on unavailable: %s", exc)
+        messages.error(request, "Single sign-on is unavailable right now. Sign in with your password.")
+        return redirect("login")
+
+
+@require_POST
+@member_required
+def oidc_link(request):
+    if not oidc.enabled():
+        raise Http404
+    if not request.user.check_password(request.POST.get("current_password", "")):
+        # A linked provider account signs in without the mVault password; a session alone must not add one.
+        messages.error(request, "Your current password is incorrect.")
+        return redirect("settings")
+    try:
+        return redirect(oidc.authorization_url(request, "link"))
+    except oidc.OIDCError as exc:
+        logger.warning("Single sign-on unavailable: %s", exc)
+        messages.error(request, "Single sign-on is unavailable right now. Sign in with your password.")
+        return redirect("settings")
+
+
+@require_POST
+@member_required
+def oidc_unlink(request):
+    user = request.user
+    if not user.check_password(request.POST.get("current_password", "")):
+        messages.error(request, "Your current password is incorrect.")
+        return redirect("settings")
+    if user.oidc_subject:
+        user.oidc_subject = ""
+        user.save(update_fields=["oidc_subject"])
+        record_audit(user, user, "sso_unlinked")
+        messages.success(request, "Single sign-on account unlinked.")
+    return redirect("settings")
+
+
+def _oidc_account(claims):
+    """The member a provider account signs in as: the linked one, else (once) the member with the same verified e-mail."""
+    user = User.objects.filter(oidc_subject=claims["sub"]).first()
+    if user:
+        return user
+    email = str(claims.get("email") or "").strip().lower()
+    if not (email and claims.get("email_verified") is True and _valid_email(email)):
+        return None
+    user = User.objects.filter(email__iexact=email).first()
+    if user and settings.OIDC_MATCH_EMAIL and not user.oidc_subject and not user.is_admin:
+        user.oidc_subject = claims["sub"]
+        user.save(update_fields=["oidc_subject"])
+        record_audit(user, user, "sso_linked", details={"provider": settings.OIDC_PROVIDER_NAME, "by": "email"})
+        return user
+    if user is None and settings.OIDC_CREATE_USERS:
+        name = str(claims.get("name") or claims.get("preferred_username") or "").strip()[:160] or email.split("@")[0]
+        user = User.objects.create_user(email, None, name)
+        user.set_unusable_password()
+        user.oidc_subject = claims["sub"]
+        user.save(update_fields=["password", "oidc_subject"])
+        record_audit(user, user, "member_created", details={"provider": settings.OIDC_PROVIDER_NAME})
+        return user
+    return None
+
+
+def oidc_callback(request):
+    if not oidc.enabled():
+        raise Http404
+    try:
+        purpose, user_id, claims = oidc.complete(request)
+    except oidc.OIDCError as exc:
+        logger.warning("Single sign-on refused: %s", exc)
+        messages.error(request, "Single sign-on failed. Try again or sign in with your password.")
+        signed_in_member = request.user.is_authenticated and not request.user.is_admin
+        return redirect("settings" if signed_in_member else "login")
+    if purpose == "link":
+        user = request.user
+        if not user.is_authenticated or user.pk != user_id or user.is_admin:
+            messages.error(request, "Single sign-on failed. Try again or sign in with your password.")
+            return redirect("login")
+        if User.objects.filter(oidc_subject=claims["sub"]).exclude(pk=user.pk).exists():
+            messages.error(request, "This single sign-on account is already linked to another mVault account.")
+            return redirect("settings")
+        user.oidc_subject = claims["sub"]
+        user.save(update_fields=["oidc_subject"])
+        record_audit(user, user, "sso_linked", details={"provider": settings.OIDC_PROVIDER_NAME})
+        messages.success(request, "Single sign-on account linked.")
+        return redirect("settings")
+    user = _oidc_account(claims)
+    if user is None:
+        messages.error(request, "No mVault account is linked to this single sign-on account. Sign in with your password and link it in Settings.")
+        return redirect("login")
+    if user.is_admin:
+        messages.error(request, "Administrators sign in with their password.")
+        return redirect("login")
+    if not user.is_active:
+        messages.error(request, "This account is deactivated.")
+        return redirect("login")
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    AuditEvent.objects.create(actor=user, owner=user, action="login", details={"method": "sso"})
+    return redirect("password_change_required" if user.must_change_password else "dashboard")
 
 @require_POST
 def logout_view(request):

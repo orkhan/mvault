@@ -46,10 +46,15 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(default=False)
     must_change_password = models.BooleanField(default=False)
     avatar_key = models.CharField(max_length=200, blank=True, default="")
+    # Subject ("sub") of the linked single sign-on account; an opaque provider identifier, not a secret.
+    oidc_subject = models.CharField(max_length=255, blank=True, default="")
     date_joined = models.DateTimeField(default=timezone.now)
     objects = UserManager()
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["full_name"]
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["oidc_subject"], condition=~Q(oidc_subject=""), name="unique_linked_oidc_subject")]
 
     def __str__(self):
         return self.full_name or self.email
