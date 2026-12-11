@@ -32,6 +32,15 @@ This release adds usernames to the Chrome extension's matching-record list. It h
 
 This release adds the extension's save/update endpoints (`/extension/projects/`, `/extension/save-check/`, `/extension/save/`). It has no database migration. Update the mVault app first, then reload the unpacked extension (`chrome://extensions` → reload) or install the new ZIP; automatic suggestions and save prompts stay off until you enable them in the extension popup.
 
+## Upgrading to 0.11.0
+
+This release adds two database migrations, both reversible and run automatically at start; back up first as usual.
+
+- `0011_folder_folder_type` adds a type to every folder and sets it to its project's type, so existing folders behave exactly as before.
+- `0012_api_token` adds the (empty) API token table.
+
+The REST API at `/api/v1/` is available as soon as a member creates a token in *Settings → API tokens*; nothing is reachable without one. If a reverse proxy sits in front of mVault, make sure it forwards the `Authorization` header (nginx, Caddy, Traefik and Nginx Proxy Manager do by default). See [REST API](api.md).
+
 ## Upgrading to 0.10.0
 
 This release adds one database migration (`0010_user_oidc_subject`: a new, empty `oidc_subject` column on users and a partial unique index); it runs automatically at start and is reversible. Back up first as usual. Single sign-on stays off until you set `MVAULT_OIDC_ISSUER`, `MVAULT_OIDC_CLIENT_ID` and `MVAULT_OIDC_CLIENT_SECRET`; see [Single sign-on](sso.md). Upgrading from before 0.9.0? Read the 0.9.0 notes below as well.
