@@ -67,6 +67,13 @@ Limits (compiled in): file records 50 MB, icons and avatars 2 MB.
 | `MVAULT_ADMIN_PASSWORD` | – | ◐ | Password for the first administrator; required on first start of the slim image (the all-in-one image generates one). Ignored once the admin exists. |
 | `MVAULT_LOGIN_MAX_ATTEMPTS` | `5` | ○ | Failed sign-ins for one e-mail from one client address within the window before sign-in from that address is blocked (HTTP 429). Looser limits apply per address (4× this value, across all e-mails) and per e-mail (10× this value, across all addresses). |
 | `MVAULT_LOGIN_WINDOW_SECONDS` | `900` | ○ | Length of the throttling window. |
+| `MVAULT_OIDC_ISSUER` | – | ○ | Single sign-on: OpenID Connect issuer URL, for authentik `https://auth.example.com/application/o/<slug>/`. Must be `https`. Single sign-on is on when the issuer, client ID and secret are all set. See [Single sign-on](sso.md). |
+| `MVAULT_OIDC_CLIENT_ID` | – | ○ | Client ID of the provider's confidential client. |
+| `MVAULT_OIDC_CLIENT_SECRET` | – | ○ | Client secret (`_FILE` supported). |
+| `MVAULT_OIDC_PROVIDER_NAME` | `SSO` | ○ | Shown on the *Sign in with …* button, e.g. `authentik`. |
+| `MVAULT_OIDC_MATCH_EMAIL` | `true` | ○ | On the first single sign-on, link a member whose e-mail equals the provider's *verified* e-mail. Members with a different e-mail link from *Settings*. |
+| `MVAULT_OIDC_CREATE_USERS` | `false` | ○ | Create a member (without a password) for a provider account that matches no one. |
+| `MVAULT_OIDC_VERIFY_TLS` | `true` | ○ | Verify the provider's certificate. Only turn off for testing with a private CA. |
 | `MVAULT_TRUST_PROXY` | `true` | ○ | Use the rightmost `X-Forwarded-For` entry (appended by your proxy) as the client address for throttling. Set `false` if mVault is reachable without a proxy. |
 
 ## Container and process options

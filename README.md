@@ -15,7 +15,7 @@
 
 > **Security note:** mVault has **not been independently audited**. Encryption at rest protects database leaks and backups, but the key lives next to the app, so anyone who controls the running host can read everything. Read [Security](docs/security.md) before storing anything you cannot afford to lose.
 >
-> **Status:** v0.9.0 hardens administrator bootstrap, sign-in throttling, e-mail changes, data export and extension origin matching. The application has run in a homelab since 0.1.0; v0.4.0 was the first public release, so please report anything odd as an issue.
+> **Status:** v0.10.0 adds optional single sign-on with authentik or any OpenID Connect provider; v0.9.0 hardened administrator bootstrap, sign-in throttling, e-mail changes, data export and extension origin matching. The application has run in a homelab since 0.1.0; v0.4.0 was the first public release, so please report anything odd as an issue.
 
 mVault keeps a family's sensitive things in one private place: logins, bank cards, environment variables and API keys, JSON documents and scanned files. Everything is organised as *member → project → folder → record*, values are encrypted before they reach the database, and sharing is explicit and read-only. It is a small Django application with an optional click-to-fill Chrome extension; it has no cloud service or telemetry.
 
@@ -46,6 +46,7 @@ mVault keeps a family's sensitive things in one private place: logins, bank card
 - **Browser autofill (Chrome for now)** – the [Chrome extension](docs/chrome-extension.md) suggests matching logins on pages with a login form, fills the one you pick (exact hostname match, never auto-submitted) and offers to save new or changed logins. It uses the signed-in mVault session and is designed to coexist with other password managers.
 - **History and audit** – every record keeps its revisions; a paginated activity log shows who did what.
 - **Export everything** – *Settings → Export all data* downloads a ZIP shaped like your tree, with a CSV of decrypted values per folder and file records as the original files. (It contains secrets in plain text; guard it.)
+- **Single sign-on (optional)** – sign in with authentik or any OpenID Connect provider; members link their provider account in Settings, even when the e-mail addresses differ. See [Single sign-on](docs/sso.md).
 - **Encryption at rest** – record values, history and attachment metadata are stored as AES-256-GCM ciphertext; see [Security](docs/security.md) for exactly what is and isn't covered.
 - **Admin-managed accounts** – no self-registration. An administrator creates members, resets passwords, deactivates or deletes accounts (transfer or purge). The administrator has no vault of their own, but is a trusted party: resetting a member's password or deleting a member with a transfer hands over access to that member's records (see [Security](docs/security.md#what-it-does-not-cover)).
 - **Multilingual** interface (English, Russian, Azerbaijani, Turkish, Spanish, Belarusian, Ukrainian), chosen per member.

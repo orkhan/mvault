@@ -1038,7 +1038,7 @@ class ExportAllTests(TestCase):
     def test_export_button_on_settings_and_version(self):
         page = self.client.get(reverse("settings"))
         self.assertContains(page, reverse("export_all"))
-        self.assertContains(page, "version 0.9.0")
+        self.assertContains(page, "version 0.10.0")
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -1458,3 +1458,190 @@ class WebsiteSchemeTests(TestCase):
         form = RecordForm({"record_type": "password", "name": "n", "website": "bank.example.test"}, project_type="password_vault")
         self.assertTrue(form.is_valid())
         self.assertEqual(form.payload()["website"], "https://bank.example.test")
+
+
+ISSUER = "https://auth.example.test/application/o/mvault"
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"], BASE_URL="https://vault.example.test",
+                   OIDC_ISSUER=ISSUER, OIDC_CLIENT_ID="mvault-client", OIDC_CLIENT_SECRET="client-secret", OIDC_PROVIDER_NAME="authentik",
+                   OIDC_MATCH_EMAIL=True, OIDC_CREATE_USERS=False, OIDC_VERIFY_TLS=True)
+class SingleSignOnTests(TestCase):
+    def setUp(self):
+        from unittest import mock
+        from . import oidc
+        oidc._discovery.clear()
+        self.alex = User.objects.create_user("alex@example.test", "Secure-Password-2026!", "Alex Member")
+        self.admin = User.objects.create_superuser("admin@example.test", "Secure-Admin-2026!", "Admin")
+        self.claims = {"sub": "ak-alex", "email": "alex.home@example.test", "email_verified": True, "name": "Alex"}
+        self.token_overrides = {}
+        self.token_calls = []
+        patcher = mock.patch("mvault_app.oidc._request", side_effect=self.fake_provider)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fake_provider(self, url, data=None):
+        if url.endswith("/.well-known/openid-configuration"):
+            return {"issuer": ISSUER + "/", "authorization_endpoint": "https://auth.example.test/application/o/authorize/",
+                    "token_endpoint": "https://auth.example.test/application/o/token/"}
+        self.token_calls.append(data)
+        import base64
+        import json
+        import time
+        claims = {"iss": ISSUER + "/", "aud": "mvault-client", "exp": time.time() + 300, "nonce": self.nonce, **self.claims, **self.token_overrides}
+        payload = base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=").decode()
+        return {"id_token": f"eyJhbGciOiJSUzI1NiJ9.{payload}.sig", "access_token": "token"}
+
+    def start(self, url_name="oidc_login", **post):
+        from urllib.parse import parse_qs, urlsplit
+        response = self.client.post(reverse(url_name), post) if post else self.client.get(reverse(url_name))
+        self.assertEqual(response.status_code, 302)
+        query = parse_qs(urlsplit(response["Location"]).query)
+        self.nonce = query["nonce"][0]
+        return response, query
+
+    def finish(self, query, **extra):
+        return self.client.get(reverse("oidc_callback"), {"state": query["state"][0], "code": "the-code", **extra})
+
+    def test_login_page_offers_sso_only_when_configured(self):
+        self.assertContains(self.client.get(reverse("login")), "Sign in with authentik")
+        with self.settings(OIDC_CLIENT_SECRET=""):
+            self.assertNotContains(self.client.get(reverse("login")), "Sign in with")
+            self.assertEqual(self.client.get(reverse("oidc_login")).status_code, 404)
+
+    def test_login_redirects_with_state_nonce_and_pkce(self):
+        response, query = self.start()
+        self.assertTrue(response["Location"].startswith("https://auth.example.test/application/o/authorize/?"))
+        self.assertEqual(query["client_id"], ["mvault-client"])
+        self.assertEqual(query["redirect_uri"], ["https://vault.example.test/auth/oidc/callback/"])
+        self.assertEqual(query["code_challenge_method"], ["S256"])
+        self.assertEqual(query["scope"], ["openid email profile"])
+        self.assertNotIn("client-secret", response["Location"])
+
+    def test_member_with_different_email_links_from_settings_then_signs_in(self):
+        self.client.force_login(self.alex)
+        wrong = self.client.post(reverse("oidc_link"), {"current_password": "wrong"})
+        self.assertRedirects(wrong, reverse("settings"), fetch_redirect_response=False)
+        _response, query = self.start("oidc_link", current_password="Secure-Password-2026!")
+        self.assertEqual(query["prompt"], ["login"])
+        self.assertRedirects(self.finish(query), reverse("settings"), fetch_redirect_response=False)
+        self.alex.refresh_from_db()
+        self.assertEqual(self.alex.oidc_subject, "ak-alex")
+        self.assertEqual(self.alex.email, "alex@example.test")
+        self.assertTrue(self.token_calls[0]["code_verifier"])
+        self.assertEqual(self.token_calls[0]["client_secret"], "client-secret")
+        self.assertTrue(AuditEvent.objects.filter(actor=self.alex, action="sso_linked").exists())
+        self.client.post(reverse("logout"))
+        _response, query = self.start()
+        self.assertRedirects(self.finish(query), reverse("dashboard"), fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.alex.pk)
+        self.assertTrue(AuditEvent.objects.filter(actor=self.alex, action="login", details={"method": "sso"}).exists())
+
+    def test_unlinked_account_with_other_email_is_refused(self):
+        _response, query = self.start()
+        response = self.finish(query)
+        self.assertRedirects(response, reverse("login"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(User.objects.count(), 2)
+
+    def test_verified_matching_email_links_on_first_sign_in(self):
+        self.claims["email"] = "ALEX@example.test"
+        _response, query = self.start()
+        self.assertRedirects(self.finish(query), reverse("dashboard"), fetch_redirect_response=False)
+        self.alex.refresh_from_db()
+        self.assertEqual(self.alex.oidc_subject, "ak-alex")
+
+    def test_unverified_email_or_disabled_matching_does_not_link(self):
+        self.claims.update(email="alex@example.test", email_verified=False)
+        _response, query = self.start()
+        self.finish(query)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.claims["email_verified"] = True
+        with self.settings(OIDC_MATCH_EMAIL=False):
+            _response, query = self.start()
+            self.finish(query)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.alex.refresh_from_db()
+        self.assertEqual(self.alex.oidc_subject, "")
+
+    def test_administrators_never_sign_in_through_sso(self):
+        self.claims["email"] = "admin@example.test"
+        _response, query = self.start()
+        self.finish(query)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.oidc_subject, "")
+        self.admin.oidc_subject = "ak-alex"
+        self.admin.save()
+        _response, query = self.start()
+        self.finish(query)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_deactivated_member_is_refused(self):
+        self.alex.oidc_subject, self.alex.is_active = "ak-alex", False
+        self.alex.save()
+        _response, query = self.start()
+        self.finish(query)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_tampered_flows_are_refused(self):
+        self.alex.oidc_subject = "ak-alex"
+        self.alex.save()
+        cases = [({}, {"state": "forged"}), ({"aud": "other-client"}, {}), ({"iss": "https://evil.example.test/"}, {}),
+                 ({"nonce": "replayed"}, {}), ({"exp": 1}, {}), ({}, {"error": "access_denied"})]
+        for overrides, params in cases:
+            self.token_overrides = overrides
+            _response, query = self.start()
+            if "state" in params:
+                response = self.client.get(reverse("oidc_callback"), {"code": "c", **params})
+            else:
+                response = self.finish(query, **params)
+            self.assertRedirects(response, reverse("login"), fetch_redirect_response=False)
+            self.assertNotIn("_auth_user_id", self.client.session, overrides or params)
+        self.token_overrides = {}
+        _response, query = self.start()
+        self.finish(query)
+        self.assertEqual(self.finish(query).status_code, 302)  # a state can be used once
+        self.client.post(reverse("logout"))
+        self.assertEqual(self.client.get(reverse("oidc_callback"), {"state": query["state"][0], "code": "c"})["Location"], reverse("login"))
+
+    def test_one_provider_account_links_to_one_member(self):
+        sam = User.objects.create_user("sam@example.test", "Secure-Password-2026!", "Sam")
+        sam.oidc_subject = "ak-alex"
+        sam.save()
+        self.client.force_login(self.alex)
+        _response, query = self.start("oidc_link", current_password="Secure-Password-2026!")
+        self.finish(query)
+        self.alex.refresh_from_db()
+        self.assertEqual(self.alex.oidc_subject, "")
+
+    def test_unlink_requires_password(self):
+        self.alex.oidc_subject = "ak-alex"
+        self.alex.save()
+        self.client.force_login(self.alex)
+        self.assertContains(self.client.get(reverse("settings")), reverse("oidc_unlink"))
+        self.client.post(reverse("oidc_unlink"), {"current_password": "wrong"})
+        self.alex.refresh_from_db()
+        self.assertEqual(self.alex.oidc_subject, "ak-alex")
+        self.client.post(reverse("oidc_unlink"), {"current_password": "Secure-Password-2026!"})
+        self.alex.refresh_from_db()
+        self.assertEqual(self.alex.oidc_subject, "")
+        self.assertTrue(AuditEvent.objects.filter(actor=self.alex, action="sso_unlinked").exists())
+
+    def test_new_members_are_created_only_when_enabled(self):
+        with self.settings(OIDC_CREATE_USERS=True):
+            _response, query = self.start()
+            self.assertRedirects(self.finish(query), reverse("dashboard"), fetch_redirect_response=False)
+        user = User.objects.get(email="alex.home@example.test")
+        self.assertEqual((user.oidc_subject, user.is_admin, user.has_usable_password()), ("ak-alex", False, False))
+
+    def test_csp_allows_the_provider_for_the_link_redirect(self):
+        policy = self.client.get(reverse("login"))["Content-Security-Policy"]
+        self.assertIn("form-action 'self' https://auth.example.test", policy)
+
+    def test_check_config_reports_sso_without_secrets(self):
+        import io
+        out = io.StringIO()
+        call_command("check_config", stdout=out)
+        self.assertIn("Single sign-on: authentik", out.getvalue())
+        self.assertNotIn("client-secret", out.getvalue())

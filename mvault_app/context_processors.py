@@ -37,4 +37,5 @@ def sidebar(request):
 
 
 def app_meta(request):
-    return {"app_version": settings.APP_VERSION}
+    from .oidc import enabled
+    return {"app_version": settings.APP_VERSION, "sso_enabled": enabled(), "sso_name": settings.OIDC_PROVIDER_NAME}

@@ -46,10 +46,16 @@ class ContentSecurityPolicyMiddleware:
             if base:
                 parts = urlsplit(base)
                 images.append(f"{parts.scheme}://{parts.netloc}")
+        # Linking single sign-on is a password-confirmed POST that redirects to the provider; browsers apply
+        # form-action to that redirect, so the provider's origin is allowed (only when SSO is configured).
+        forms = ["'self'"]
+        if settings.OIDC_ISSUER and settings.OIDC_CLIENT_ID:
+            issuer = urlsplit(settings.OIDC_ISSUER)
+            forms.append(f"{issuer.scheme}://{issuer.netloc}")
         self.policy = "; ".join([
             "default-src 'self'", f"img-src {' '.join(dict.fromkeys(images))}", "style-src 'self' 'unsafe-inline'",
             "script-src 'self' 'unsafe-inline'", "connect-src 'self'", "object-src 'none'", "base-uri 'self'",
-            "form-action 'self'", "frame-ancestors 'none'",
+            f"form-action {' '.join(forms)}", "frame-ancestors 'none'",
         ])
 
     def __call__(self, request):

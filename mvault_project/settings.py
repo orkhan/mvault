@@ -106,7 +106,7 @@ MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 MAX_ICON_BYTES = 2 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.10.0"
 
 # --- Accounts ---------------------------------------------------------------------------------------
 ADMIN_EMAIL = (env("MVAULT_ADMIN_EMAIL") or "admin@mvault.local").strip().lower()
@@ -114,6 +114,16 @@ ADMIN_PASSWORD = env("MVAULT_ADMIN_PASSWORD")  # only used to create the first a
 LOGIN_MAX_ATTEMPTS = int(env("MVAULT_LOGIN_MAX_ATTEMPTS", "5"))
 LOGIN_ATTEMPT_WINDOW_SECONDS = int(env("MVAULT_LOGIN_WINDOW_SECONDS", "900"))
 TRUST_PROXY_HEADERS = env_bool("MVAULT_TRUST_PROXY", True)  # use the proxy-appended X-Forwarded-For entry for throttling
+# Optional single sign-on through an OpenID Connect provider such as authentik (docs/sso.md).
+OIDC_ISSUER = env("MVAULT_OIDC_ISSUER").rstrip("/")  # e.g. https://auth.example.com/application/o/mvault
+OIDC_CLIENT_ID = env("MVAULT_OIDC_CLIENT_ID")
+OIDC_CLIENT_SECRET = env("MVAULT_OIDC_CLIENT_SECRET")
+OIDC_PROVIDER_NAME = env("MVAULT_OIDC_PROVIDER_NAME", "SSO")[:40]
+OIDC_MATCH_EMAIL = env_bool("MVAULT_OIDC_MATCH_EMAIL", True)  # first sign-in links a member with the same verified e-mail
+OIDC_CREATE_USERS = env_bool("MVAULT_OIDC_CREATE_USERS", False)
+OIDC_VERIFY_TLS = env_bool("MVAULT_OIDC_VERIFY_TLS", True)
+if OIDC_ISSUER and not (OIDC_ISSUER.startswith("https://") or DEBUG or TESTING):
+    raise ImproperlyConfigured("MVAULT_OIDC_ISSUER must be an https:// URL.")
 AUTH_USER_MODEL = "mvault_app.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

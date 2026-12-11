@@ -8,7 +8,7 @@
 
 **Is it audited?** No.
 
-**Is there a browser extension, mobile app, TOTP, or SSO?** No. The interface is responsive web. Two-factor sign-in and importers are ideas, not commitments.
+**Is there a browser extension, mobile app, TOTP, or SSO?** There is a [Chrome extension](chrome-extension.md) and optional [single sign-on](sso.md) through OpenID Connect (authentik, Keycloak and others), which can also give you two-factor sign-in through the provider. There is no mobile app and no built-in TOTP; the interface is responsive web.
 
 **Do I need MinIO?** No. Without S3-compatible storage mVault runs fine; icons, avatars and file records are simply unavailable. With the all-in-one image MinIO is embedded; elsewhere point `S3_*` at MinIO, Ceph, R2, B2 or similar.
 

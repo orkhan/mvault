@@ -32,6 +32,10 @@ This release adds usernames to the Chrome extension's matching-record list. It h
 
 This release adds the extension's save/update endpoints (`/extension/projects/`, `/extension/save-check/`, `/extension/save/`). It has no database migration. Update the mVault app first, then reload the unpacked extension (`chrome://extensions` → reload) or install the new ZIP; automatic suggestions and save prompts stay off until you enable them in the extension popup.
 
+## Upgrading to 0.10.0
+
+This release adds one database migration (`0010_user_oidc_subject`: a new, empty `oidc_subject` column on users and a partial unique index); it runs automatically at start and is reversible. Back up first as usual. Single sign-on stays off until you set `MVAULT_OIDC_ISSUER`, `MVAULT_OIDC_CLIENT_ID` and `MVAULT_OIDC_CLIENT_SECRET`; see [Single sign-on](sso.md). Upgrading from before 0.9.0? Read the 0.9.0 notes below as well.
+
 ## Upgrading to 0.9.0
 
 This release has no database migration. Things to check:
