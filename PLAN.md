@@ -117,6 +117,7 @@ Status legend: `[ ]` todo, `[x]` done.
 - [x] Document setup and security; cover owner, shared-record, and exact-host access in tests
 - [x] Manually smoke test the unpacked extension in Chrome against a local mVault instance — automated Chromium run against a local mVault covers suggestions, fill, save, update and the opt-out paths (0.8.0)
 - [x] 0.8.0: automatic suggestions on login pages and save/update prompts after login (opt-in, coexists with other password managers), with `/extension/projects/`, `/extension/save-check/` and `/extension/save/`
+- [x] 0.9.0: extension 1.3.0 sends the page scheme and port; https logins are never offered on plain-http pages (#20)
 - [ ] Verify 0.8.0 on the maintainer's homelab with real sites and other password managers installed
 
 ## Risks and decisions (resolved 2026-10-11)

@@ -32,6 +32,15 @@ This release adds usernames to the Chrome extension's matching-record list. It h
 
 This release adds the extension's save/update endpoints (`/extension/projects/`, `/extension/save-check/`, `/extension/save/`). It has no database migration. Update the mVault app first, then reload the unpacked extension (`chrome://extensions` → reload) or install the new ZIP; automatic suggestions and save prompts stay off until you enable them in the extension popup.
 
+## Upgrading to 0.9.0
+
+This release has no database migration. Things to check:
+
+- **Startup can stop on purpose.** If `MVAULT_ADMIN_EMAIL` names a *member* account while another administrator exists, `ensure_admin` now refuses to promote it and the container exits with an error. Point `MVAULT_ADMIN_EMAIL` at your existing administrator.
+- A newly created administrator must always change the bootstrap password; `MVAULT_ADMIN_MUST_CHANGE` is ignored and can be removed.
+- *Export all data* and changing your e-mail in *Settings* now ask for your current password.
+- Update the Chrome extension to 1.3.0 (reload the unpacked folder or install the new ZIP). Older extensions keep working with hostname-only matching.
+
 ## Upgrading from 0.3.x (homelab / pre-release deployments) to 0.4
 
 0.4 makes the app configurable for everyone, which changed some defaults that used to be deployment-specific. If you ran the 0.2/0.3 compose files, set these **before** starting the new image:
