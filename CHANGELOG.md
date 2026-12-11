@@ -4,6 +4,8 @@ All notable changes to mVault are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
 ### Added
 - Single sign-on through OpenID Connect (authentik, Keycloak, Authelia and others): a *Sign in with …* button on the sign-in page when `MVAULT_OIDC_ISSUER`, `MVAULT_OIDC_CLIENT_ID` and `MVAULT_OIDC_CLIENT_SECRET` are set. Members link their provider account in *Settings → Single sign-on* (with their current password), so the e-mail addresses do not have to match; a member with the same verified e-mail is linked automatically on first use (`MVAULT_OIDC_MATCH_EMAIL`). Creating members on first sign-in is opt-in (`MVAULT_OIDC_CREATE_USERS`). Administrators keep signing in with their password. Setup: [docs/sso.md](docs/sso.md).
 - `check_config` reports whether single sign-on is configured and its discovery document is reachable.
