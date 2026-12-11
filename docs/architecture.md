@@ -66,6 +66,7 @@ User ─┬─< Project ─┬─< Folder
 ```
 
 - A **project** has a type (`password_vault`, `bank_cards_vault`, `secret_vault`; legacy `json_vault`/`file_vault` still work) that decides its primary record type. JSON and file records can be added to every project. Secret projects keep records inside environment folders.
+- A **folder** has its own type (`Folder.folder_type`), set to the project's type unless another is chosen when the folder is created, and fixed afterwards. Records directly in a project follow the project's type; records in a folder follow the folder's (`Record.vault_type`). `.env` import/export is available for folders of the `secret_vault` type.
 - `Record.data`, `RecordRevision.snapshot` and `Attachment.meta` use `EncryptedJSONField` (`mvault_app/fields.py`, `crypto.py`): JSON → AES-256-GCM → text column.
 - Deleting a record, folder or project is a soft delete that keeps history; file records additionally delete their stored objects.
 

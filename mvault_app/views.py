@@ -518,17 +518,17 @@ def project_detail(request, project_id):
 @member_required
 def folder_create(request, project_id):
     project = get_object_or_404(Project, pk=project_id, owner=request.user, is_deleted=False)
-    form = FolderForm(request.POST or None, request.FILES or None)
+    form = FolderForm(request.POST or None, request.FILES or None, project=project, language=request.user.preferred_language)
     if request.method == "POST" and form.is_valid():
         name = form.cleaned_data["name"].strip()
         if Folder.objects.filter(project=project, name__iexact=name, is_deleted=False).exists():
             form.add_error("name", "An active folder with this name already exists in the project.")
         else:
-            folder = Folder(project=project, name=name, icon=form.cleaned_data["icon"])
+            folder = Folder(project=project, name=name, folder_type=form.cleaned_data["folder_type"] or project.project_type, icon=form.cleaned_data["icon"])
             if not apply_custom_icon(folder, "folders", form):
                 return render(request, "mvault/folder_form.html", {"form": form, "project": project, "presets": FolderForm.PRESETS})
             folder.save()
-            record_audit(request.user, request.user, "folder_created", project=project, folder=folder)
+            record_audit(request.user, request.user, "folder_created", project=project, folder=folder, details={"folder_type": folder.folder_type})
             return redirect("folder_detail", folder_id=folder.pk)
     return render(request, "mvault/folder_form.html", {"form": form, "project": project, "presets": FolderForm.PRESETS})
 
@@ -614,8 +614,9 @@ def record_create(request, project_id, folder_id=None):
     if project.project_type == "secret_vault" and folder_id is None:
         raise Http404
     folder = get_object_or_404(Folder, pk=folder_id, project=project, is_deleted=False) if folder_id else None
-    allowed_types = RecordForm.allowed_types(project.project_type)
-    form = RecordForm(request.POST or None, request.FILES or None, project_type=project.project_type,
+    vault_type = folder.folder_type if folder else project.project_type
+    allowed_types = RecordForm.allowed_types(vault_type)
+    form = RecordForm(request.POST or None, request.FILES or None, project_type=vault_type,
                       initial={"record_type": allowed_types[0]}, language=request.user.preferred_language)
     if request.method == "POST" and form.is_valid():
         name = form.cleaned_data["name"].strip()
@@ -637,7 +638,7 @@ def record_create(request, project_id, folder_id=None):
                 record_audit(request.user, request.user, "record_created", record=record)
                 return redirect("record_detail", record_id=record.pk)
     return render(request, "mvault/record_form.html", {"form": form, "project": project, "folder": folder,
-                  "record_type_label": project.get_project_type_display(), "creating": True, "multipart": True})
+                  "record_type_label": folder.get_folder_type_display() if folder else project.get_project_type_display(), "creating": True, "multipart": True})
 
 @member_required
 def record_detail(request, record_id):
@@ -671,14 +672,14 @@ def record_download(request, record_id):
 
 @member_required
 def record_edit(request, record_id):
-    record = get_object_or_404(Record, pk=record_id, owner=request.user, is_deleted=False)
-    if record.record_type not in RecordForm.allowed_types(record.project.project_type):
+    record = get_object_or_404(Record.objects.select_related("project", "folder"), pk=record_id, owner=request.user, is_deleted=False)
+    if record.record_type not in RecordForm.allowed_types(record.vault_type):
         raise Http404
     initial = {"record_type": record.record_type, "name": record.name, **record.data}
     if record.record_type == "json":
         initial["json_value"] = pretty_json(record.data.get("value", ""))
     current_file = record.attachment if record.record_type == "file" else None
-    form = RecordForm(request.POST or None, request.FILES or None, project_type=record.project.project_type, record_type=record.record_type,
+    form = RecordForm(request.POST or None, request.FILES or None, project_type=record.vault_type, record_type=record.record_type,
                       initial=initial, language=request.user.preferred_language, has_file=current_file is not None)
     if request.method == "POST" and form.is_valid():
         name = form.cleaned_data["name"].strip()
@@ -699,7 +700,7 @@ def record_edit(request, record_id):
                 record_audit(request.user, request.user, "record_updated", record=record)
                 return redirect("record_detail", record_id=record.pk)
     return render(request, "mvault/record_form.html", {"form": form, "project": record.project,
-                  "folder": record.folder, "record": record, "record_type_label": record.project.get_project_type_display(),
+                  "folder": record.folder, "record": record, "record_type_label": record.folder.get_folder_type_display() if record.folder else record.project.get_project_type_display(),
                   "creating": False, "current_file": current_file, "multipart": True})
 
 @member_required
@@ -848,7 +849,7 @@ def record_copy(request, record_id):
 
 @member_required
 def env_import(request, folder_id):
-    folder = get_object_or_404(Folder, pk=folder_id, project__owner=request.user, project__project_type="secret_vault", is_deleted=False)
+    folder = get_object_or_404(Folder, pk=folder_id, project__owner=request.user, folder_type="secret_vault", is_deleted=False)
     if request.method == "POST":
         upload = request.FILES.get("env_file")
         if not upload or upload.size > 1024 * 1024:
@@ -881,7 +882,7 @@ def env_import(request, folder_id):
 
 @member_required
 def env_export(request, folder_id):
-    folder = get_object_or_404(Folder, pk=folder_id, project__owner=request.user, project__project_type="secret_vault", is_deleted=False)
+    folder = get_object_or_404(Folder, pk=folder_id, project__owner=request.user, folder_type="secret_vault", is_deleted=False)
     records = folder.records.filter(is_deleted=False, record_type="variable")
     response = HttpResponse(export_env(records), content_type="text/plain; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{slugify(folder.name) or "environment"}.env"'
@@ -921,7 +922,7 @@ def project_delete(request, project_id):
 @member_required
 def folder_edit(request, folder_id):
     folder = get_object_or_404(Folder, pk=folder_id, project__owner=request.user, is_deleted=False)
-    form = FolderForm(request.POST or None, request.FILES or None, initial={"name": folder.name, "icon": folder.icon})
+    form = FolderForm(request.POST or None, request.FILES or None, editing=True, initial={"name": folder.name, "icon": folder.icon})
     if request.method == "POST" and form.is_valid():
         name = form.cleaned_data["name"].strip()
         if Folder.objects.filter(project=folder.project, name__iexact=name, is_deleted=False).exclude(pk=folder.pk).exists():
@@ -1085,7 +1086,7 @@ def _extension_login(request):
 
 def _extension_save_targets(user):
     projects = Project.objects.filter(owner=user, project_type="password_vault", is_deleted=False).prefetch_related(
-        Prefetch("folders", queryset=Folder.objects.filter(is_deleted=False), to_attr="active_folders"))
+        Prefetch("folders", queryset=Folder.objects.filter(is_deleted=False, folder_type="password_vault"), to_attr="active_folders"))
     return [{"id": p.pk, "name": p.name, "folders": [{"id": f.pk, "name": f.name} for f in p.active_folders]} for p in projects]
 
 
@@ -1143,7 +1144,7 @@ def extension_save(request):
         record_audit(request.user, request.user, "extension_credential_updated", record=record, details={"hostname": hostname})
         return _extension_json({"id": record.pk, "name": record.name, "action": "updated"})
     project = get_object_or_404(Project, pk=_post_id(request, "project_id"), owner=request.user, project_type="password_vault", is_deleted=False)
-    folder = get_object_or_404(Folder, pk=_post_id(request, "folder_id"), project=project, is_deleted=False) if request.POST.get("folder_id") else None
+    folder = get_object_or_404(Folder, pk=_post_id(request, "folder_id"), project=project, folder_type="password_vault", is_deleted=False) if request.POST.get("folder_id") else None
     name = request.POST.get("name", "").strip()
     if len(name) > 160:
         return JsonResponse({"error": "Invalid login."}, status=400)

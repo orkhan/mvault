@@ -38,7 +38,7 @@ mVault keeps a family's sensitive things in one private place: logins, bank card
 
 ## Features
 
-- **Projects and folders** – group records the way you think about them; folders sit directly under a project (for example, environments such as `Dev`/`Prod` in a secrets project).
+- **Projects and folders** – group records the way you think about them; folders sit directly under a project (for example, environments such as `Dev`/`Prod` in a secrets project). A folder can have its own type, so a secrets project can also hold a folder of demo-user passwords.
 - **Record types** – *password*, *bank card*, *environment variable* (with `.env` import/export), **JSON** (editor with line numbers, syntax highlighting, validation, format/minify, prettified view) and **files** up to 50 MB. JSON and file records can be added to any project.
 - **Masked values** – passwords, card numbers, CVV, PIN and secret variables are hidden until revealed; reveal and copy actions are written to the audit log.
 - **Custom icons and avatars** – upload an icon per project/folder and a personal avatar. Avatar order: your upload, then your [Gravatar](https://gravatar.com), then your initials.

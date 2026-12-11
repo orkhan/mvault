@@ -4,6 +4,9 @@ All notable changes to mVault are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+- Folders have their own type. A new folder takes its project's type, and *New folder* lets you pick another one, for example a *Passwords* folder for demo users inside a *Secrets* project, or a *Secrets* environment inside a *Passwords* project. The type decides which records the folder holds and whether `.env` import/export is offered; it is fixed once the folder exists. Existing folders keep their project's type (migration `0011`).
+
 ## [0.10.0] - 2026-12-11
 
 ### Added

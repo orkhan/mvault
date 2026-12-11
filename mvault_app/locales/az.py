@@ -403,4 +403,6 @@ STRINGS = {
     "Link account": "Hesabı bağla",
     "Linked single sign-on": "Vahid giriş bağlandı",
     "Unlinked single sign-on": "Vahid giriş ayrıldı",
+    "Folder type": "Qovluq növü",
+    "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Qovluğun hansı qeydləri saxladığını müəyyən edir. Əvvəlcə layihənin növü seçilir və sonra dəyişdirilə bilməz.",
 }

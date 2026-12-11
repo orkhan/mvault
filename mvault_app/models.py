@@ -93,6 +93,7 @@ class Folder(models.Model):
     ICON_CHOICES = VAULT_ICON_CHOICES
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="folders")
     name = models.CharField(max_length=120)
+    folder_type = models.CharField(max_length=24, choices=Project.TYPES)  # defaults to the project's type; chosen when the folder is created
     icon = models.CharField(max_length=24, choices=ICON_CHOICES, default="folder")
     custom_icon_key = models.CharField(max_length=200, blank=True, default="")
     is_deleted = models.BooleanField(default=False)
@@ -100,6 +101,11 @@ class Folder(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(Lower("name"), "project", condition=Q(is_deleted=False), name="unique_active_folder_name_per_project")]
         ordering = ["name", "id"]
+
+    def save(self, *args, **kwargs):
+        if not self.folder_type:
+            self.folder_type = self.project.project_type
+        super().save(*args, **kwargs)
 
 
 class Record(models.Model):
@@ -120,6 +126,11 @@ class Record(models.Model):
             models.UniqueConstraint(Lower("name"), "project", condition=Q(is_deleted=False, folder__isnull=True), name="unique_active_direct_record_name"),
             models.UniqueConstraint(Lower("name"), "folder", condition=Q(is_deleted=False, folder__isnull=False), name="unique_active_folder_record_name"),
         ]
+
+    @property
+    def vault_type(self):
+        """The type that decides which record types are allowed here: the folder's, or the project's at the root."""
+        return self.folder.folder_type if self.folder_id else self.project.project_type
 
     @property
     def attachment(self):

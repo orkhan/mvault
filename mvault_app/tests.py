@@ -1645,3 +1645,48 @@ class SingleSignOnTests(TestCase):
         call_command("check_config", stdout=out)
         self.assertIn("Single sign-on: authentik", out.getvalue())
         self.assertNotIn("client-secret", out.getvalue())
+
+
+class FolderTypeTests(TestCase):
+    def setUp(self):
+        self.alex = User.objects.create_user("alex@example.test", "Secure-Password-2026!", "Alex Member")
+        self.secrets = Project.objects.create(owner=self.alex, name="Startup", project_type="secret_vault")
+        self.client.force_login(self.alex)
+
+    def test_new_folder_defaults_to_project_type(self):
+        folder = Folder.objects.create(project=self.secrets, name="Staging")
+        self.assertEqual(folder.folder_type, "secret_vault")
+        page = self.client.get(reverse("folder_create", args=[self.secrets.pk]))
+        self.assertContains(page, '<option value="secret_vault" selected>')
+
+    def test_password_folder_inside_secrets_project_takes_password_records(self):
+        response = self.client.post(reverse("folder_create", args=[self.secrets.pk]), {"name": "Demo users", "folder_type": "password_vault", "icon": "folder"})
+        folder = Folder.objects.get(name="Demo users")
+        self.assertRedirects(response, reverse("folder_detail", args=[folder.pk]))
+        self.assertEqual(folder.folder_type, "password_vault")
+        url = reverse("record_create_in_folder", args=[self.secrets.pk, folder.pk])
+        self.assertContains(self.client.get(url), 'value="password"')
+        self.client.post(url, {"record_type": "password", "name": "Demo admin", "username": "demo", "password": "s3cret-Demo!", "website": "https://example.test"})
+        record = Record.objects.get(name="Demo admin")
+        self.assertEqual((record.record_type, record.folder_id), ("password", folder.pk))
+        self.assertEqual(self.client.get(reverse("record_edit", args=[record.pk])).status_code, 200)
+        # A password folder is not an environment: no .env import/export, and variables are refused.
+        self.assertEqual(self.client.get(reverse("env_export", args=[folder.pk])).status_code, 404)
+        self.client.post(url, {"record_type": "variable", "name": "API_KEY", "value": "x"})
+        self.assertFalse(Record.objects.filter(name="API_KEY").exists())
+
+    def test_secret_folder_inside_password_project_is_an_environment(self):
+        passwords = Project.objects.create(owner=self.alex, name="Logins", project_type="password_vault")
+        self.client.post(reverse("folder_create", args=[passwords.pk]), {"name": "Staging", "folder_type": "secret_vault", "icon": "folder"})
+        folder = Folder.objects.get(project=passwords, name="Staging")
+        self.client.post(reverse("record_create_in_folder", args=[passwords.pk, folder.pk]), {"record_type": "variable", "name": "API_KEY", "value": "v", "value_type": "secret"})
+        self.assertTrue(Record.objects.filter(folder=folder, record_type="variable", name="API_KEY").exists())
+        self.assertEqual(self.client.get(reverse("env_export", args=[folder.pk])).status_code, 200)
+        targets = self.client.get(reverse("extension_projects")).json()["projects"]
+        self.assertEqual(targets, [{"id": passwords.pk, "name": "Logins", "folders": []}])
+
+    def test_folder_type_cannot_be_changed_by_editing(self):
+        folder = Folder.objects.create(project=self.secrets, name="Prod")
+        self.client.post(reverse("folder_edit", args=[folder.pk]), {"name": "Production", "folder_type": "password_vault", "icon": "folder"})
+        folder.refresh_from_db()
+        self.assertEqual((folder.name, folder.folder_type), ("Production", "secret_vault"))

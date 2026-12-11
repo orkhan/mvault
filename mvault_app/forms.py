@@ -66,9 +66,24 @@ class ProjectForm(CustomIconMixin, forms.ModelForm):
         fields = ["name", "project_type", "icon"]
 
 class FolderForm(CustomIconMixin):
+    TYPE_CHOICES = [c for c in Project.TYPES if c[0] in ("password_vault", "bank_cards_vault", "secret_vault")]
     PRESETS = ["Dev", "Development", "Local", "Test", "Testing", "QA", "UAT", "Integration", "Sandbox", "Preview", "Review", "Stage", "Staging", "Pre-Prod", "Pre-Production", "Prod", "Production", "Canary", "Performance", "Demo", "Training", "Disaster Recovery"]
     name = forms.CharField(max_length=120)
+    folder_type = forms.ChoiceField(choices=TYPE_CHOICES, label="Folder type", required=False, widget=forms.Select(attrs={
+        "class": "field", "onchange": "var p=document.getElementById('env-presets');if(p)p.hidden=this.value!=='secret_vault'"}))
     icon = forms.ChoiceField(choices=VAULT_ICON_CHOICES, initial="folder")
+
+    def __init__(self, *args, project=None, editing=False, language="en", **kwargs):
+        """New folders take the project's type unless another one is picked; the type is fixed afterwards."""
+        super().__init__(*args, **kwargs)
+        if editing:
+            self.fields.pop("folder_type")
+            return
+        self.fields["folder_type"].initial = project.project_type if project else "password_vault"
+        if project and project.project_type not in dict(self.TYPE_CHOICES):  # legacy JSON/File projects keep their own type available
+            self.fields["folder_type"].choices = [(project.project_type, project.get_project_type_display()), *self.TYPE_CHOICES]
+        if language != "en":
+            self.fields["folder_type"].choices = [(value, translate(language, label)) for value, label in self.fields["folder_type"].choices]
 
 def luhn_valid(digits):
     total = 0

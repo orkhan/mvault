@@ -28,7 +28,7 @@
 
 **Which languages?** English, Russian, Azerbaijani, Turkish, Spanish, Belarusian and Ukrainian, chosen per member in Settings.
 
-**Can I get my data out?** Yes: *Settings → Export all data* gives a ZIP with a CSV of decrypted values per folder and your files. A plain `.env` export exists per environment folder in secret projects.
+**Can I get my data out?** Yes: *Settings → Export all data* gives a ZIP with a CSV of decrypted values per folder and your files. A plain `.env` export exists per secrets (environment) folder.
 
 **Which platforms?** Docker images are planned for amd64 and arm64. The native installer targets Linux and macOS. See the [install options](installation.md).
 

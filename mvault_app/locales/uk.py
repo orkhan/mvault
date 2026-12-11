@@ -403,4 +403,6 @@ STRINGS = {
     "Link account": "Прив'язати обліковий запис",
     "Linked single sign-on": "Прив'язав єдиний вхід",
     "Unlinked single sign-on": "Відв'язав єдиний вхід",
+    "Folder type": "Тип папки",
+    "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Визначає, які записи зберігає папка. Типово збігається з типом проєкту й пізніше не змінюється.",
 }

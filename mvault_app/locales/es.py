@@ -403,4 +403,6 @@ STRINGS = {
     "Link account": "Vincular cuenta",
     "Linked single sign-on": "Vinculó el inicio de sesión único",
     "Unlinked single sign-on": "Desvinculó el inicio de sesión único",
+    "Folder type": "Tipo de carpeta",
+    "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Decide qué registros guarda la carpeta. Empieza con el tipo del proyecto y no se puede cambiar después.",
 }
