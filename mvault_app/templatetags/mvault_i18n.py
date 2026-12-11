@@ -706,6 +706,7 @@ RU = {
     "Created API token": "Создан API-токен",
     "Revoked API token": "Отозван API-токен",
     "Read record through the API": "Запись прочитана через API",
+    "Search…": "Поиск…",
 }
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")

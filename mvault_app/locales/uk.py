@@ -432,4 +432,5 @@ STRINGS = {
     "Created API token": "Створено API-токен",
     "Revoked API token": "Відкликано API-токен",
     "Read record through the API": "Запис прочитано через API",
+    "Search…": "Пошук…",
 }

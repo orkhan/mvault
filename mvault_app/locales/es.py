@@ -432,4 +432,5 @@ STRINGS = {
     "Created API token": "Token de API creado",
     "Revoked API token": "Token de API revocado",
     "Read record through the API": "Registro leído mediante la API",
+    "Search…": "Buscar…",
 }

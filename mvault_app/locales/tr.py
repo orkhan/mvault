@@ -432,4 +432,5 @@ STRINGS = {
     "Created API token": "API belirteci oluşturuldu",
     "Revoked API token": "API belirteci iptal edildi",
     "Read record through the API": "Kayıt API üzerinden okundu",
+    "Search…": "Ara…",
 }
