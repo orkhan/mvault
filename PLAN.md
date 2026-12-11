@@ -120,6 +120,12 @@ Status legend: `[ ]` todo, `[x]` done.
 - [x] 0.9.0: extension 1.3.0 sends the page scheme and port; https logins are never offered on plain-http pages (#20)
 - [ ] Verify 0.8.0 on the maintainer's homelab with real sites and other password managers installed
 
+### Phase 10 — Single sign-on
+- [x] OpenID Connect sign-in (authorization code + PKCE, no new dependency) for member accounts; administrators keep password sign-in
+- [x] Accounts tied by the provider subject, linked from Settings with the current password, so e-mail addresses may differ; verified same-e-mail matching and member creation are configurable
+- [x] Document authentik setup ([docs/sso.md](docs/sso.md)); tests cover linking, matching, tampered state/nonce/audience/issuer/expiry, admins and deactivated members
+- [ ] Verify on the maintainer's homelab with authentik
+
 ## Risks and decisions (resolved 2026-10-11)
 
 | Risk | Decision |
