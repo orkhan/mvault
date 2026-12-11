@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import zipfile
+from datetime import timedelta
 from urllib.parse import urlsplit
 from django.conf import settings
 from django.contrib import messages
@@ -26,7 +27,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .decorators import admin_required, member_required
 from .forms import LoginForm, MemberCreateForm, ProjectForm, FolderForm, RecordForm, SetTemporaryPasswordForm
 from . import oidc, storage, throttle
-from .models import Attachment, AuditEvent, Folder, Project, ProjectShare, Record, RecordShare, User, record_audit
+from .models import ApiToken, Attachment, AuditEvent, Folder, Project, ProjectShare, Record, RecordShare, User, record_audit
 from .utils import parse_env, env_value_type, export_env, file_sha256, human_size, pretty_json, save_revision
 
 
@@ -403,7 +404,49 @@ def settings_view(request):
             user.save(update_fields=["full_name", "email", "preferred_language"])
             messages.success(request, "Settings saved.")
             return redirect("settings")
-    return render(request, "mvault/settings.html", {"languages": settings.LANGUAGES})
+    return render(request, "mvault/settings.html", _settings_context(request))
+
+
+def _settings_context(request, **extra):
+    tokens = request.user.api_tokens.filter(revoked_at__isnull=True)
+    return {"languages": settings.LANGUAGES, "api_tokens": tokens, "api_base_url": request.build_absolute_uri("/api/v1/"),
+            "token_expiry_choices": API_TOKEN_EXPIRY, **extra}
+
+
+API_TOKEN_EXPIRY = [("30", "30 days"), ("90", "90 days"), ("365", "1 year"), ("", "Never")]
+
+
+@member_required
+@require_POST
+def api_token_create(request):
+    """Issue a personal API token. It is rendered once on this response and never stored or shown again."""
+    name = request.POST.get("name", "").strip()[:80]
+    scope = request.POST.get("scope")
+    expiry = request.POST.get("expires_in_days", "")
+    if not request.user.check_password(request.POST.get("current_password", "")):
+        # A token outlives the session; a borrowed or stolen session alone must not be enough to mint one.
+        messages.error(request, "Your current password is incorrect.")
+    elif not name or scope not in dict(ApiToken.SCOPES) or expiry not in dict(API_TOKEN_EXPIRY):
+        messages.error(request, "Enter a token name, a scope and an expiry.")
+    else:
+        expires_at = timezone.now() + timedelta(days=int(expiry)) if expiry else None
+        token, secret = ApiToken.issue(request.user, name, scope, expires_at)
+        record_audit(request.user, request.user, "api_token_created", details={"name": name, "scope": scope, "token": token.hint})
+        response = render(request, "mvault/settings.html", _settings_context(request, new_token=secret, new_token_obj=token))
+        response["Cache-Control"] = "no-store"
+        return response
+    return redirect(reverse("settings") + "#api-tokens")
+
+
+@member_required
+@require_POST
+def api_token_revoke(request, token_id):
+    token = get_object_or_404(ApiToken, pk=token_id, user=request.user, revoked_at__isnull=True)
+    token.revoked_at = timezone.now()
+    token.save(update_fields=["revoked_at"])
+    record_audit(request.user, request.user, "api_token_revoked", details={"name": token.name, "token": token.hint})
+    messages.success(request, "API token revoked.")
+    return redirect(reverse("settings") + "#api-tokens")
 
 @member_required
 @require_POST

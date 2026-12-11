@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
@@ -225,3 +227,36 @@ class RecordShare(models.Model):
 def record_audit(actor, owner, action, record=None, project=None, folder=None, details=None):
     return AuditEvent.objects.create(actor=actor, owner=owner, action=action, record=record,
         project=project or getattr(record, "project", None), folder=folder or getattr(record, "folder", None), details=details or {})
+
+
+class ApiToken(models.Model):
+    """A member's personal API token. Only a SHA-256 hash of the token is stored; the token is shown once."""
+    SCOPES = [("read", "Read only"), ("write", "Read and write")]
+    PREFIX = "mvt_"
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="api_tokens")
+    name = models.CharField(max_length=80)
+    scope = models.CharField(max_length=8, choices=SCOPES, default="read")
+    token_hash = models.CharField(max_length=64, unique=True)
+    hint = models.CharField(max_length=16)  # the token's first characters, to recognise it in the list
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    @staticmethod
+    def hash(token):
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    @classmethod
+    def issue(cls, user, name, scope, expires_at=None):
+        """Create a token and return (instance, token); the token itself is never stored."""
+        token = cls.PREFIX + secrets.token_urlsafe(32)
+        instance = cls.objects.create(user=user, name=name, scope=scope, expires_at=expires_at, token_hash=cls.hash(token), hint=token[:10])
+        return instance, token
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())

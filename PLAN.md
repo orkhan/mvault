@@ -126,6 +126,12 @@ Status legend: `[ ]` todo, `[x]` done.
 - [x] Document authentik setup ([docs/sso.md](docs/sso.md)); tests cover linking, matching, tampered state/nonce/audience/issuer/expiry, admins and deactivated members
 - [ ] Verify on the maintainer's homelab with authentik
 
+### Phase 11 — API and agents
+- [x] Folders with their own type (a passwords folder inside a secrets project and vice versa)
+- [x] Client-side search over the sidebar's project/folder tree
+- [x] REST API (`/api/v1/`) with personal, scoped, expiring API tokens stored as hashes; same validation, sharing rules and audit log as the web app ([docs/api.md](docs/api.md))
+- [x] Claude Code skill and standard-library client in `skills/mvault/`
+
 ## Risks and decisions (resolved 2026-10-11)
 
 | Risk | Decision |

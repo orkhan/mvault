@@ -26,6 +26,8 @@ flowchart LR
 
 The optional Chrome extension rides the member's signed-in browser session: lookups are plain session-cookie requests (or same-origin requests from an open mVault tab), writes always go through an mVault tab so Django's CSRF check applies. The app returns credentials only after an exact-host match and the normal record access check, and the save endpoints write only to records and projects the member owns. See [Chrome extension](chrome-extension.md).
 
+The REST API (`mvault_app/api.py`, under `/api/v1/`) authenticates only with personal API tokens (`ApiToken`: a SHA-256 hash, scope, expiry, revocation) and ignores session cookies. It reuses `RecordForm` for validation, the same ownership/share checks, `save_revision` and `record_audit`. See [REST API](api.md).
+
 Optional single sign-on (`mvault_app/oidc.py`) is a standard-library OpenID Connect client: the authorization code flow with PKCE, the provider's subject stored on the member (`User.oidc_subject`), and Django's normal session login afterwards, so every other view is unchanged. See [Single sign-on](sso.md).
 
 | Component | All-in-one image | Slim image / native / your infra |

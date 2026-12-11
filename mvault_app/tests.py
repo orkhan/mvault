@@ -1,3 +1,5 @@
+import json
+import re
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -1703,3 +1705,163 @@ class SidebarSearchTests(TestCase):
         self.assertIn('id="sidebar-filter"', tree)
         self.assertLess(tree.index('id="sidebar-filter"'), tree.index(f'data-tree-project="{project.pk}"'))
         self.assertIn(f'data-tree-parent="{project.pk}" href="{reverse("folder_detail", args=[folder.pk])}"', tree)
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"], S3_CONFIGURED=True)
+class ApiTests(TestCase):
+    def setUp(self):
+        from .models import ApiToken
+        patcher = mock.patch("mvault_app.storage.get_storage", return_value=FakeStorage())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.alex = User.objects.create_user("alex@example.test", "Secure-Password-2026!", "Alex Member")
+        self.sam = User.objects.create_user("sam@example.test", "Secure-Password-2026!", "Sam Member")
+        _token, self.write = ApiToken.issue(self.alex, "Claude", "write")
+        _token, self.read = ApiToken.issue(self.alex, "Reader", "read")
+        _token, self.sam_token = ApiToken.issue(self.sam, "Sam", "write")
+
+    def call(self, method, url, body=None, token=None, **extra):
+        kwargs = {"HTTP_AUTHORIZATION": f"Bearer {token or self.write}", **extra}
+        if body is not None and "content_type" not in kwargs:
+            kwargs.update(data=json.dumps(body), content_type="application/json")
+        elif body is not None:
+            kwargs["data"] = body
+            if kwargs["content_type"] is None:  # let the test client build a multipart body
+                del kwargs["content_type"]
+        return getattr(self.client, method)(url, **kwargs)
+
+    def test_token_is_required_and_hashed(self):
+        from .models import ApiToken
+        self.assertEqual(self.client.get("/api/v1/").status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/", HTTP_AUTHORIZATION="Bearer mvt_wrong").status_code, 401)
+        self.assertFalse(ApiToken.objects.filter(token_hash=self.write).exists())
+        me = self.call("get", "/api/v1/").json()
+        self.assertEqual((me["user"]["email"], me["token"]["scope"]), ("alex@example.test", "write"))
+        # A browser session is not an API credential.
+        self.client.force_login(self.alex)
+        self.assertEqual(self.client.get("/api/v1/projects/").status_code, 401)
+
+    def test_revoked_expired_admin_and_read_only_tokens(self):
+        from django.utils import timezone
+        from .models import ApiToken
+        token = ApiToken.objects.get(name="Claude")
+        token.expires_at = timezone.now()
+        token.save()
+        self.assertEqual(self.call("get", "/api/v1/").status_code, 401)
+        token.expires_at, token.revoked_at = None, timezone.now()
+        token.save()
+        self.assertEqual(self.call("get", "/api/v1/").status_code, 401)
+        self.assertEqual(self.call("post", "/api/v1/projects/", {"name": "X", "type": "secrets"}, token=self.read).status_code, 403)
+        self.assertEqual(self.call("get", "/api/v1/projects/", token=self.read).status_code, 200)
+        admin = User.objects.create_superuser("admin@example.test", "Secure-Admin-2026!", "Admin")
+        _t, admin_token = ApiToken.issue(admin, "Admin", "write")
+        self.assertEqual(self.call("get", "/api/v1/", token=admin_token).status_code, 401)
+
+    def test_failed_tokens_are_throttled(self):
+        with self.settings(LOGIN_MAX_ATTEMPTS=1):
+            for _ in range(4):
+                self.client.get("/api/v1/", HTTP_AUTHORIZATION="Bearer mvt_wrong")
+            self.assertEqual(self.call("get", "/api/v1/").status_code, 429)
+
+    def test_build_a_startup_vault(self):
+        project = self.call("post", "/api/v1/projects/", {"name": "Acme", "type": "secrets", "icon": "bolt"})
+        self.assertEqual(project.status_code, 201)
+        project_id = project.json()["id"]
+        self.assertEqual(self.call("post", "/api/v1/projects/?upsert=1", {"name": "acme", "type": "secrets"}).json()["id"], project_id)
+        self.assertEqual(self.call("post", "/api/v1/projects/", {"name": "Acme", "type": "secrets"}).status_code, 409)
+        staging = self.call("post", f"/api/v1/projects/{project_id}/folders/", {"name": "Staging"}).json()
+        self.assertEqual(staging["type"], "secrets")
+        demo = self.call("post", f"/api/v1/projects/{project_id}/folders/", {"name": "Demo users", "type": "passwords"}).json()
+        self.assertEqual(demo["type"], "passwords")
+        # Variables in bulk, then as .env text.
+        env = self.call("put", f"/api/v1/folders/{staging['id']}/env/", {"variables": {"DATABASE_URL": "postgres://app:pw@db.example.test/app", "PUBLIC_URL": "https://staging.example.test"}})
+        self.assertEqual(sorted(env.json()["created"]), ["DATABASE_URL", "PUBLIC_URL"])
+        again = self.call("put", f"/api/v1/folders/{staging['id']}/env/", "PUBLIC_URL=https://new.example.test\nNEW_KEY=1\n", content_type="text/plain")
+        self.assertEqual(again.json(), {"created": ["NEW_KEY"], "updated": ["PUBLIC_URL"]})
+        exported = self.call("get", f"/api/v1/folders/{staging['id']}/env/?format=json").json()["variables"]
+        self.assertEqual(exported["PUBLIC_URL"], "https://new.example.test")
+        self.assertIn('PUBLIC_URL="https://new.example.test"', self.call("get", f"/api/v1/folders/{staging['id']}/env/").content.decode())
+        # A password record for a demo user; values only come back from the record endpoint.
+        created = self.call("post", f"/api/v1/folders/{demo['id']}/records/", {"type": "password", "name": "Demo admin", "data": {"username": "demo", "password": "Demo-Pass-1!", "website": "staging.example.test"}})
+        self.assertEqual(created.status_code, 201)
+        self.assertNotIn("Demo-Pass-1!", created.content.decode())
+        listed = self.call("get", f"/api/v1/folders/{demo['id']}/records/").json()["records"]
+        self.assertEqual([r["name"] for r in listed], ["Demo admin"])
+        self.assertNotIn("data", listed[0])
+        record = self.call("get", f"/api/v1/records/{created.json()['id']}/").json()
+        self.assertEqual(record["data"]["password"], "Demo-Pass-1!")
+        self.assertEqual(record["data"]["website"], "https://staging.example.test")
+        self.assertTrue(AuditEvent.objects.filter(action="api_record_read", details__via="api").exists())
+        # Wrong type for the folder, invalid values and unknown fields are refused with field errors.
+        refused = self.call("post", f"/api/v1/folders/{demo['id']}/records/", {"type": "variable", "name": "API_KEY", "data": {"value": "x"}})
+        self.assertEqual(refused.status_code, 400)
+        bad = self.call("post", f"/api/v1/folders/{demo['id']}/records/", {"type": "password", "name": "x", "data": {"website": "not a url"}})
+        self.assertIn("website", bad.json()["fields"])
+        self.assertEqual(self.call("post", f"/api/v1/folders/{demo['id']}/records/", {"type": "password", "name": "y", "data": {"pasword": "typo"}}).status_code, 400)
+        # Secrets projects keep records in folders.
+        self.assertEqual(self.call("post", f"/api/v1/projects/{project_id}/records/", {"type": "variable", "name": "K", "data": {"value": "v"}}).status_code, 400)
+
+    def test_update_upsert_json_file_and_delete(self):
+        project = Project.objects.create(owner=self.alex, name="Logins", project_type="password_vault")
+        url = f"/api/v1/projects/{project.pk}/records/"
+        first = self.call("post", url, {"type": "password", "name": "Mail", "data": {"username": "a", "password": "one"}}).json()
+        updated = self.call("post", url + "?upsert=1", {"type": "password", "name": "Mail", "data": {"password": "two"}})
+        self.assertEqual(updated.status_code, 200)
+        record = Record.objects.get(pk=first["id"])
+        self.assertEqual((record.data["username"], record.data["password"]), ("a", "two"))
+        self.assertEqual(record.revisions.count(), 2)
+        patched = self.call("patch", f"/api/v1/records/{record.pk}/", {"name": "Mail account", "data": {"notes": "rotated"}})
+        self.assertEqual(patched.json()["name"], "Mail account")
+        self.assertEqual(self.call("patch", f"/api/v1/records/{record.pk}/", {"type": "json"}).status_code, 400)
+        doc = self.call("post", url, {"type": "json", "name": "Config", "data": {"value": {"replicas": 2}}}).json()
+        self.assertEqual(self.call("get", f"/api/v1/records/{doc['id']}/").json()["data"]["value"], {"replicas": 2})
+        import base64
+        upload = self.call("post", url, {"type": "file", "name": "Key", "file": {"filename": "id.pem", "content_base64": base64.b64encode(b"PEM").decode()}})
+        self.assertEqual(upload.status_code, 201)
+        detail = self.call("get", f"/api/v1/records/{upload.json()['id']}/").json()
+        self.assertEqual(detail["file"]["name"], "id.pem")
+        download = self.call("get", detail["file"]["download_url"])
+        self.assertEqual(b"".join(download.streaming_content), b"PEM")
+        self.assertIn("attachment", download["Content-Disposition"])
+        multipart = self.call("post", url, {"type": "file", "name": "Scan", "notes": "n", "file": SimpleUploadedFile("scan.txt", b"hello")}, content_type=None)
+        self.assertEqual(multipart.status_code, 201, multipart.content)
+        self.assertEqual(self.call("delete", f"/api/v1/records/{record.pk}/").status_code, 204)
+        self.assertTrue(Record.objects.get(pk=record.pk).is_deleted)
+        self.assertEqual(self.call("delete", f"/api/v1/projects/{project.pk}/").status_code, 204)
+        self.assertEqual(self.call("get", f"/api/v1/projects/{project.pk}/").status_code, 404)
+
+    def test_other_members_data_stays_private_and_shares_are_read_only(self):
+        project = Project.objects.create(owner=self.alex, name="Family", project_type="password_vault")
+        folder = Folder.objects.create(project=project, name="Home")
+        record = Record.objects.create(owner=self.alex, project=project, folder=folder, record_type="password", name="Router", data={"username": "admin", "password": "r0uter"})
+        for url in (f"/api/v1/projects/{project.pk}/", f"/api/v1/folders/{folder.pk}/", f"/api/v1/records/{record.pk}/", f"/api/v1/folders/{folder.pk}/records/"):
+            self.assertEqual(self.call("get", url, token=self.sam_token).status_code, 404, url)
+        self.assertEqual(self.call("get", "/api/v1/search/?q=Router", token=self.sam_token).json()["records"], [])
+        self.assertEqual(self.call("patch", f"/api/v1/records/{record.pk}/", {"data": {"password": "x"}}, token=self.sam_token).status_code, 404)
+        ProjectShare.objects.create(project=project, recipient=self.sam, created_by=self.alex)
+        self.assertEqual(self.call("get", f"/api/v1/records/{record.pk}/", token=self.sam_token).json()["data"]["password"], "r0uter")
+        self.assertEqual(self.call("get", "/api/v1/projects/", token=self.sam_token).json()["projects"][0]["access"], "shared")
+        self.assertEqual([r["name"] for r in self.call("get", "/api/v1/search/?q=rout", token=self.sam_token).json()["records"]], ["Router"])
+        self.assertEqual(self.call("patch", f"/api/v1/records/{record.pk}/", {"data": {"password": "x"}}, token=self.sam_token).status_code, 404)
+        self.assertEqual(self.call("post", f"/api/v1/folders/{folder.pk}/records/", {"type": "password", "name": "New"}, token=self.sam_token).status_code, 403)
+        self.assertEqual(self.call("delete", f"/api/v1/projects/{project.pk}/", token=self.sam_token).status_code, 403)
+
+    def test_settings_create_and_revoke_tokens(self):
+        from .models import ApiToken
+        self.client.force_login(self.alex)
+        refused = self.client.post(reverse("api_token_create"), {"name": "CI", "scope": "write", "expires_in_days": "30", "current_password": "wrong"})
+        self.assertEqual(refused.status_code, 302)
+        self.assertFalse(ApiToken.objects.filter(name="CI").exists())
+        page = self.client.post(reverse("api_token_create"), {"name": "CI", "scope": "write", "expires_in_days": "30", "current_password": "Secure-Password-2026!"})
+        token = ApiToken.objects.get(name="CI")
+        secret = re.search(r'id="new-api-token"[^>]*>(mvt_[^<]+)<', page.content.decode()).group(1)
+        self.assertEqual(ApiToken.hash(secret), token.token_hash)
+        self.assertIsNotNone(token.expires_at)
+        self.assertEqual(page["Cache-Control"], "no-store")
+        self.assertNotIn(secret, self.client.get(reverse("settings")).content.decode())
+        self.assertEqual(self.client.get("/api/v1/", HTTP_AUTHORIZATION=f"Bearer {secret}").status_code, 200)
+        self.client.post(reverse("api_token_revoke", args=[token.pk]))
+        self.assertEqual(self.client.get("/api/v1/", HTTP_AUTHORIZATION=f"Bearer {secret}").status_code, 401)
+        # Members cannot revoke someone else's token.
+        other = ApiToken.objects.get(name="Sam")
+        self.assertEqual(self.client.post(reverse("api_token_revoke", args=[other.pk])).status_code, 404)
