@@ -135,7 +135,7 @@ def complete(request):
         raise OIDCError("the ID token has a different issuer")
     if settings.OIDC_CLIENT_ID not in audiences or (len(audiences) > 1 and claims.get("azp") != settings.OIDC_CLIENT_ID):
         raise OIDCError("the ID token is for another client")
-    if not isinstance(claims.get("exp"), (int, float)) or claims["exp"] < time.time() - 60:
+    if not isinstance(claims.get("exp"), int | float) or claims["exp"] < time.time() - 60:
         raise OIDCError("the ID token expired")
     if not secrets.compare_digest(str(claims.get("nonce", "")), flow["nonce"]):
         raise OIDCError("the nonce does not match")
