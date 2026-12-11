@@ -15,13 +15,14 @@ The 256-bit key is derived with scrypt from two secrets you control, `MVAULT_ENC
 ## What it does not cover
 
 - **A compromised running server.** The key must be available to the app to decrypt values for display, so anyone who controls the application process, its environment or its host can read everything. This is not end-to-end encryption and the server operator is trusted.
-- **Plaintext metadata:** record titles/keys, project and folder names, member names and e-mail addresses, the audit log, timestamps, file sizes and checksums.
+- **Plaintext metadata:** record titles/keys, project and folder names, member names and e-mail addresses, the audit log, timestamps, file sizes and checksums, and API token names, scopes and first characters.
 - **File contents.** Files are stored as-is in the **private** `mvault-attachments` bucket and streamed through the app after access checks; they are not separately encrypted. Protect the storage with disk encryption and keep the bucket private. Icons and avatars are images you chose to upload.
 - **Plain-text exports.** *Export all data* produces decrypted CSVs (it asks for your current password first); delete them after use.
 - **The administrator is trusted.** The administrator account has no vault and cannot open records directly, but it can reach a member's data through the app: set the member a temporary password and sign in as them, or delete the member with *transfer* to an account it controls. A reset is visible to the member (their password stops working; `member_password_reset` appears in their activity log). Only the members' own passwords could prevent this, which would need per-member keys; mVault does not do that. An administrator who also controls the server can read the database and key like any operator.
 - **Ciphertext is not bound to its row.** All values share one key and the same associated data, so someone with write access to the database could move an encrypted value from one record or field to another. Reading also accepts legacy plaintext JSON for rows written before encryption was introduced in 0.2.0 (migration `0006`).
 - **CSV exports are not sanitised for spreadsheets.** Values are exported exactly (so passwords stay correct); a value starting with `=`, `+`, `-` or `@` is treated as a formula if you open the CSV in Excel or similar. Open exports in a text editor or import them as text.
 - **Clients.** A device with an unlocked browser session sees what you see; shared computers need care.
+- **API tokens.** A [personal API token](api.md) acts as its member within its scope until it expires or is revoked, so a leaked read-write token exposes and can change that member's vault. Only a SHA-256 hash of each token is stored (the tokens are 256-bit random values, so a database dump does not reveal them). Creating one asks for the current password, every API write and value read is in the activity log with the token's first characters, wrong tokens are throttled per address, and administrators cannot have tokens. The API ignores session cookies, so it needs no CSRF protection.
 
 ## Keys and backups
 

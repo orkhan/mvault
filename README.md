@@ -38,13 +38,14 @@ mVault keeps a family's sensitive things in one private place: logins, bank card
 
 ## Features
 
-- **Projects and folders** – group records the way you think about them; folders sit directly under a project (for example, environments such as `Dev`/`Prod` in a secrets project).
+- **Projects and folders** – group records the way you think about them; folders sit directly under a project (for example, environments such as `Dev`/`Prod` in a secrets project). A folder can have its own type, so a secrets project can also hold a folder of demo-user passwords.
 - **Record types** – *password*, *bank card*, *environment variable* (with `.env` import/export), **JSON** (editor with line numbers, syntax highlighting, validation, format/minify, prettified view) and **files** up to 50 MB. JSON and file records can be added to any project.
 - **Masked values** – passwords, card numbers, CVV, PIN and secret variables are hidden until revealed; reveal and copy actions are written to the audit log.
 - **Custom icons and avatars** – upload an icon per project/folder and a personal avatar. Avatar order: your upload, then your [Gravatar](https://gravatar.com), then your initials.
 - **Sharing** – share a whole project or single records with another member, read-only and live. Recipients can copy a shared record into their own vault.
 - **Browser autofill (Chrome for now)** – the [Chrome extension](docs/chrome-extension.md) suggests matching logins on pages with a login form, fills the one you pick (exact hostname match, never auto-submitted) and offers to save new or changed logins. It uses the signed-in mVault session and is designed to coexist with other password managers.
 - **History and audit** – every record keeps its revisions; a paginated activity log shows who did what.
+- **API and Claude skill** – a [REST API](docs/api.md) with personal, scoped API tokens for scripts and AI agents, and a ready-made [Claude Code skill](skills/mvault/SKILL.md) that saves generated passwords, demo users and env variables to your vault.
 - **Export everything** – *Settings → Export all data* downloads a ZIP shaped like your tree, with a CSV of decrypted values per folder and file records as the original files. (It contains secrets in plain text; guard it.)
 - **Single sign-on (optional)** – sign in with authentik or any OpenID Connect provider; members link their provider account in Settings, even when the e-mail addresses differ. See [Single sign-on](docs/sso.md).
 - **Encryption at rest** – record values, history and attachment metadata are stored as AES-256-GCM ciphertext; see [Security](docs/security.md) for exactly what is and isn't covered.

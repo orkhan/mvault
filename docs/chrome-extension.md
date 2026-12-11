@@ -31,7 +31,7 @@ Tick **Automatic suggestions and save prompts** in the extension popup. Chrome a
 
 - the login is already saved: nothing is shown;
 - the username exists with a different password: **Update the password in mVault?** (only records you own can be updated; the old password stays in the record history);
-- otherwise: **Save this login to mVault?** with a name (default: the hostname), project and folder. Only your own password projects are offered.
+- otherwise: **Save this login to mVault?** with a name (default: the hostname), project and folder. Only your own password projects, and their password folders, are offered.
 
 If the password field is still on the page the login probably failed, so nothing is offered. Choose *Not now* to dismiss or *Never for this site* to stop prompts for that site. Logins you filled with mVault are never offered again.
 

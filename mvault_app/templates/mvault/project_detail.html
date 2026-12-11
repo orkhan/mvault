@@ -9,7 +9,7 @@
   <div class="tree-folders">
     {% for folder in folders %}
       <details class="tree-folder">
-        <summary class="tree-folder-summary">{% entity_icon folder %}<span><strong>{{ folder.name }}</strong><small>{{ folder.record_count }} {% tr "records" %}</small></span><span class="tree-chevron" aria-hidden="true"><span class="tree-chevron-closed">{% icon 'chevron-right' %}</span><span class="tree-chevron-open">{% icon 'chevron-down' %}</span></span></summary>
+        <summary class="tree-folder-summary">{% entity_icon folder %}<span><strong>{{ folder.name }}</strong><small>{{ folder.record_count }} {% tr "records" %}{% if folder.folder_type != project.project_type %} · {% tr folder.get_folder_type_display %}{% endif %}</small></span><span class="tree-chevron" aria-hidden="true"><span class="tree-chevron-closed">{% icon 'chevron-right' %}</span><span class="tree-chevron-open">{% icon 'chevron-down' %}</span></span></summary>
         <div class="tree-folder-content"><a class="tree-open-link" href="{% url 'folder_detail' folder.id %}">{% tr "Open folder" %} →</a>
           {% if folder.active_records %}<div class="tree-records">{% for record in folder.active_records %}{% include 'mvault/record_tree_item.html' with record=record %}{% endfor %}</div>
           {% else %}<p class="muted tree-empty">{% tr "This folder is empty." %}</p>{% endif %}

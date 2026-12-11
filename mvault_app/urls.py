@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 from . import views
 
 urlpatterns = [
@@ -20,6 +20,9 @@ urlpatterns = [
     path("admin/members/<int:user_id>/delete/", views.member_delete, name="member_delete"),
     path("settings/", views.settings_view, name="settings"),
     path("media/<str:kind>/<path:key>", views.public_media, name="public_media"),
+    path("settings/api-tokens/", views.api_token_create, name="api_token_create"),
+    path("settings/api-tokens/<int:token_id>/revoke/", views.api_token_revoke, name="api_token_revoke"),
+    path("api/v1/", include("mvault_app.api")),
     path("settings/avatar/", views.avatar_update, name="avatar_update"),
     path("settings/export/", views.export_all, name="export_all"),
     path("audit/", views.audit_log, name="audit_log"),

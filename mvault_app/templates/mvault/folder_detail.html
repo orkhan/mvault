@@ -4,11 +4,11 @@
 {% block content %}
 
 <div class="topline">
-  <div><div class="eyebrow">{% if project.project_type == 'secret_vault' %}{% tr "Environment" %}{% else %}{% tr "Folder" %}{% endif %}{% if readonly %} · {% tr "Shared read-only" %}{% endif %}</div><h1 class="page-title-with-icon">{% entity_icon folder %}{{ folder.name }}</h1><p>{{ project.name }}</p></div>
+  <div><div class="eyebrow">{% if folder.folder_type == 'secret_vault' %}{% tr "Environment" %}{% else %}{% tr "Folder" %}{% endif %}{% if readonly %} · {% tr "Shared read-only" %}{% endif %}</div><h1 class="page-title-with-icon">{% entity_icon folder %}{{ folder.name }}</h1><p>{{ project.name }}</p></div>
   <div class="actions folder-page-actions">
     {% if not readonly %}
       <a class="button" href="{% url 'record_create_in_folder' project.id folder.id %}">{% icon 'folder' %}{% tr "Add record" %}</a>
-      {% if project.project_type == 'secret_vault' %}<a class="button secondary" href="{% url 'env_export' folder.id %}">{% icon 'download' %}{% tr "Export .env" %}</a><button class="secondary" type="button" onclick="document.getElementById('import-env-modal').showModal()">{% icon 'upload' %}{% tr "Import .env" %}</button>{% endif %}
+      {% if folder.folder_type == 'secret_vault' %}<a class="button secondary" href="{% url 'env_export' folder.id %}">{% icon 'download' %}{% tr "Export .env" %}</a><button class="secondary" type="button" onclick="document.getElementById('import-env-modal').showModal()">{% icon 'upload' %}{% tr "Import .env" %}</button>{% endif %}
       <a class="button secondary" href="{% url 'folder_edit' folder.id %}">{% icon 'pencil' %}{% tr "Edit folder" %}</a>
     {% endif %}
   </div>
@@ -33,7 +33,7 @@
     </div>
   </form>
 </div>
-{% if project.project_type == 'secret_vault' and not readonly %}
+{% if folder.folder_type == 'secret_vault' and not readonly %}
 <dialog id="import-env-modal" class="modal-card"><div class="modal-heading"><h2 class="section-title">{% tr "Import environment variables" %}</h2><button class="secondary icon-only" type="button" aria-label="{% tr 'Close' %}" onclick="this.closest('dialog').close()">{% icon 'x' %}</button></div><p class="muted">{% tr "Existing keys are updated in place. Sensitive-looking keys default to Secret." %}</p><form method="post" enctype="multipart/form-data" action="{% url 'env_import' folder.id %}">{% csrf_token %}<div class="field-wrap"><label for="env-file">{% tr "Environment file" %}</label><input class="field" id="env-file" type="file" name="env_file" accept=".env,text/plain" required></div><div class="actions"><button type="submit">{% icon 'upload' %}{% tr "Import file" %}</button><button class="secondary" type="button" onclick="this.closest('dialog').close()">{% icon 'x' %}{% tr "Cancel" %}</button></div></form></dialog>
 {% endif %}
 <script>

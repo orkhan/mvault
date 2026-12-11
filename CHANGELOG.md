@@ -4,6 +4,14 @@ All notable changes to mVault are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-12
+
+### Added
+- Folders have their own type. A new folder takes its project's type, and *New folder* lets you pick another one, for example a *Passwords* folder for demo users inside a *Secrets* project, or a *Secrets* environment inside a *Passwords* project. The type decides which records the folder holds and whether `.env` import/export is offered; it is fixed once the folder exists. Existing folders keep their project's type (migration `0011`).
+- A search box pinned above the sidebar's project tree filters projects and folders by name as you type. It works in the browser only (nothing is sent to the server); a matching folder keeps its project visible, a matching project shows all its folders, and the filter is kept while you move between pages in the same tab. *Esc* clears it.
+- REST API for scripts and AI agents at `/api/v1/` with personal API tokens (*Settings → API tokens*): read-only or read-write scope, optional expiry, shown once and stored only as a SHA-256 hash, revocable, and asking for the current password to create. It covers projects, folders (with their type), records of every type including files, bulk `.env` import/export, search by name, and `?upsert=1` for repeatable runs. Writes use the same validation, history and audit log as the web app; value reads are audited (`api_record_read`). Reference: [docs/api.md](docs/api.md).
+- A Claude Code skill in `skills/mvault/` (with a standard-library client, `scripts/mvault.py`) so Claude can save generated passwords, demo users and environment variables to mVault and read them back. Install instructions are in [docs/api.md](docs/api.md#claude-skill).
+
 ## [0.10.0] - 2026-12-11
 
 ### Added
@@ -149,7 +157,11 @@ First public release.
 ### Added
 - Initial release: admin-managed member accounts with Argon2id password hashes; projects with fixed types (passwords, bank cards, secrets), folders and records; masked values with audited reveal/copy; record history; activity log; read-only project and record sharing with copy-to-vault; `.env` import/export for secret projects; English and Russian interface.
 
-[Unreleased]: https://github.com/orkhan/mvault/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/orkhan/mvault/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/orkhan/mvault/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/orkhan/mvault/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/orkhan/mvault/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/orkhan/mvault/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/orkhan/mvault/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/orkhan/mvault/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/orkhan/mvault/compare/v0.5.1...v0.5.2

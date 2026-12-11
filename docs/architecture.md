@@ -26,6 +26,8 @@ flowchart LR
 
 The optional Chrome extension rides the member's signed-in browser session: lookups are plain session-cookie requests (or same-origin requests from an open mVault tab), writes always go through an mVault tab so Django's CSRF check applies. The app returns credentials only after an exact-host match and the normal record access check, and the save endpoints write only to records and projects the member owns. See [Chrome extension](chrome-extension.md).
 
+The REST API (`mvault_app/api.py`, under `/api/v1/`) authenticates only with personal API tokens (`ApiToken`: a SHA-256 hash, scope, expiry, revocation) and ignores session cookies. It reuses `RecordForm` for validation, the same ownership/share checks, `save_revision` and `record_audit`. See [REST API](api.md).
+
 Optional single sign-on (`mvault_app/oidc.py`) is a standard-library OpenID Connect client: the authorization code flow with PKCE, the provider's subject stored on the member (`User.oidc_subject`), and Django's normal session login afterwards, so every other view is unchanged. See [Single sign-on](sso.md).
 
 | Component | All-in-one image | Slim image / native / your infra |
@@ -66,6 +68,7 @@ User ─┬─< Project ─┬─< Folder
 ```
 
 - A **project** has a type (`password_vault`, `bank_cards_vault`, `secret_vault`; legacy `json_vault`/`file_vault` still work) that decides its primary record type. JSON and file records can be added to every project. Secret projects keep records inside environment folders.
+- A **folder** has its own type (`Folder.folder_type`), set to the project's type unless another is chosen when the folder is created, and fixed afterwards. Records directly in a project follow the project's type; records in a folder follow the folder's (`Record.vault_type`). `.env` import/export is available for folders of the `secret_vault` type.
 - `Record.data`, `RecordRevision.snapshot` and `Attachment.meta` use `EncryptedJSONField` (`mvault_app/fields.py`, `crypto.py`): JSON → AES-256-GCM → text column.
 - Deleting a record, folder or project is a soft delete that keeps history; file records additionally delete their stored objects.
 

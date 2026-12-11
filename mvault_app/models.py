@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
@@ -93,6 +95,7 @@ class Folder(models.Model):
     ICON_CHOICES = VAULT_ICON_CHOICES
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="folders")
     name = models.CharField(max_length=120)
+    folder_type = models.CharField(max_length=24, choices=Project.TYPES)  # defaults to the project's type; chosen when the folder is created
     icon = models.CharField(max_length=24, choices=ICON_CHOICES, default="folder")
     custom_icon_key = models.CharField(max_length=200, blank=True, default="")
     is_deleted = models.BooleanField(default=False)
@@ -100,6 +103,11 @@ class Folder(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(Lower("name"), "project", condition=Q(is_deleted=False), name="unique_active_folder_name_per_project")]
         ordering = ["name", "id"]
+
+    def save(self, *args, **kwargs):
+        if not self.folder_type:
+            self.folder_type = self.project.project_type
+        super().save(*args, **kwargs)
 
 
 class Record(models.Model):
@@ -120,6 +128,11 @@ class Record(models.Model):
             models.UniqueConstraint(Lower("name"), "project", condition=Q(is_deleted=False, folder__isnull=True), name="unique_active_direct_record_name"),
             models.UniqueConstraint(Lower("name"), "folder", condition=Q(is_deleted=False, folder__isnull=False), name="unique_active_folder_record_name"),
         ]
+
+    @property
+    def vault_type(self):
+        """The type that decides which record types are allowed here: the folder's, or the project's at the root."""
+        return self.folder.folder_type if self.folder_id else self.project.project_type
 
     @property
     def attachment(self):
@@ -214,3 +227,36 @@ class RecordShare(models.Model):
 def record_audit(actor, owner, action, record=None, project=None, folder=None, details=None):
     return AuditEvent.objects.create(actor=actor, owner=owner, action=action, record=record,
         project=project or getattr(record, "project", None), folder=folder or getattr(record, "folder", None), details=details or {})
+
+
+class ApiToken(models.Model):
+    """A member's personal API token. Only a SHA-256 hash of the token is stored; the token is shown once."""
+    SCOPES = [("read", "Read only"), ("write", "Read and write")]
+    PREFIX = "mvt_"
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="api_tokens")
+    name = models.CharField(max_length=80)
+    scope = models.CharField(max_length=8, choices=SCOPES, default="read")
+    token_hash = models.CharField(max_length=64, unique=True)
+    hint = models.CharField(max_length=16)  # the token's first characters, to recognise it in the list
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    @staticmethod
+    def hash(token):
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    @classmethod
+    def issue(cls, user, name, scope, expires_at=None):
+        """Create a token and return (instance, token); the token itself is never stored."""
+        token = cls.PREFIX + secrets.token_urlsafe(32)
+        instance = cls.objects.create(user=user, name=name, scope=scope, expires_at=expires_at, token_hash=cls.hash(token), hint=token[:10])
+        return instance, token
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())
