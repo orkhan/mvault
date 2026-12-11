@@ -4,6 +4,10 @@ All notable changes to mVault are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-11
+
+Security hardening contributed by @talikbaku (#20).
+
 ### Security
 - `ensure_admin` no longer promotes an existing member whose e-mail matches `MVAULT_ADMIN_EMAIL` while another administrator exists; start-up stops with an error instead. A member could otherwise claim the address before an operator switched the administrator to it. Designating an account when there is no administrator at all still works.
 - A newly created administrator must always change the bootstrap password, also when it was supplied or reused from a saved secrets file (`MVAULT_ADMIN_MUST_CHANGE` is no longer needed).
@@ -16,6 +20,9 @@ All notable changes to mVault are documented here. The format follows [Keep a Ch
 
 ### Documentation
 - Corrected the claim that the administrator cannot read members' records: a password reset or a delete-with-transfer gives access, so the administrator is a trusted party. Documented that ciphertext is not bound to its row, that CSV exports are not sanitised for spreadsheets, and when to turn `MVAULT_TRUST_PROXY` off.
+
+### Changed
+- Pillow 13 (fixes the Pillow 12.x advisories reported by pip-audit).
 
 ## [0.8.0] - 2026-10-20
 
