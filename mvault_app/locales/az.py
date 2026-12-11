@@ -405,4 +405,6 @@ STRINGS = {
     "Unlinked single sign-on": "Vahid giriş ayrıldı",
     "Folder type": "Qovluq növü",
     "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Qovluğun hansı qeydləri saxladığını müəyyən edir. Əvvəlcə layihənin növü seçilir və sonra dəyişdirilə bilməz.",
+    "Search projects and folders": "Layihə və qovluqlarda axtar",
+    "No matching projects or folders.": "Uyğun layihə və ya qovluq yoxdur.",
 }

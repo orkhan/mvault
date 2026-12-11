@@ -678,6 +678,8 @@ RU = {
     "Unlinked single sign-on": "Отвязан единый вход",
     "Folder type": "Тип папки",
     "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Определяет, какие записи хранит папка. По умолчанию совпадает с типом проекта и позже не меняется.",
+    "Search projects and folders": "Поиск проектов и папок",
+    "No matching projects or folders.": "Нет подходящих проектов или папок.",
 }
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")

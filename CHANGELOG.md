@@ -6,6 +6,7 @@ All notable changes to mVault are documented here. The format follows [Keep a Ch
 
 ### Added
 - Folders have their own type. A new folder takes its project's type, and *New folder* lets you pick another one, for example a *Passwords* folder for demo users inside a *Secrets* project, or a *Secrets* environment inside a *Passwords* project. The type decides which records the folder holds and whether `.env` import/export is offered; it is fixed once the folder exists. Existing folders keep their project's type (migration `0011`).
+- A search box pinned above the sidebar's project tree filters projects and folders by name as you type. It works in the browser only (nothing is sent to the server); a matching folder keeps its project visible, a matching project shows all its folders, and the filter is kept while you move between pages in the same tab. *Esc* clears it.
 
 ## [0.10.0] - 2026-12-11
 

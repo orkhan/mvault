@@ -405,4 +405,6 @@ STRINGS = {
     "Unlinked single sign-on": "Tek oturum açma bağlantısı kaldırıldı",
     "Folder type": "Klasör türü",
     "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Klasörün hangi kayıtları tutacağını belirler. Varsayılan olarak projenin türüdür ve sonradan değiştirilemez.",
+    "Search projects and folders": "Proje ve klasörlerde ara",
+    "No matching projects or folders.": "Eşleşen proje veya klasör yok.",
 }

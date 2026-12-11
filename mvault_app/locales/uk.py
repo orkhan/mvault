@@ -405,4 +405,6 @@ STRINGS = {
     "Unlinked single sign-on": "Відв'язав єдиний вхід",
     "Folder type": "Тип папки",
     "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Визначає, які записи зберігає папка. Типово збігається з типом проєкту й пізніше не змінюється.",
+    "Search projects and folders": "Пошук проєктів і папок",
+    "No matching projects or folders.": "Немає відповідних проєктів або папок.",
 }

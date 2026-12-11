@@ -982,7 +982,7 @@ class V020FeatureTests(TestCase):
 
         def active(url):
             html = self.client.get(url).content.decode()
-            scroll = html.split('class="sidebar-project-scroll"', 1)[1].split("</div>", 1)[0]
+            scroll = html.split('class="sidebar-project-scroll"', 1)[1].split('class="sidebar-secondary-nav"', 1)[0]
             return [part.split(">")[1].split("<")[-1] if False else part for part in scroll.split("<a ")[1:] if 'active' in part.split(">", 1)[0]]
 
         self.assertEqual(len(active(reverse("project_detail", args=[project.id]))), 1)
@@ -1690,3 +1690,16 @@ class FolderTypeTests(TestCase):
         self.client.post(reverse("folder_edit", args=[folder.pk]), {"name": "Production", "folder_type": "password_vault", "icon": "folder"})
         folder.refresh_from_db()
         self.assertEqual((folder.name, folder.folder_type), ("Production", "secret_vault"))
+
+
+class SidebarSearchTests(TestCase):
+    def test_sidebar_has_pinned_search_over_the_project_tree(self):
+        alex = User.objects.create_user("alex@example.test", "Secure-Password-2026!", "Alex Member")
+        project = Project.objects.create(owner=alex, name="Startup", project_type="secret_vault")
+        folder = Folder.objects.create(project=project, name="Staging")
+        self.client.force_login(alex)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        tree = html[html.index('class="sidebar-project-scroll"'):html.index('class="sidebar-secondary-nav"')]
+        self.assertIn('id="sidebar-filter"', tree)
+        self.assertLess(tree.index('id="sidebar-filter"'), tree.index(f'data-tree-project="{project.pk}"'))
+        self.assertIn(f'data-tree-parent="{project.pk}" href="{reverse("folder_detail", args=[folder.pk])}"', tree)

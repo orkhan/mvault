@@ -405,4 +405,6 @@ STRINGS = {
     "Unlinked single sign-on": "Desvinculó el inicio de sesión único",
     "Folder type": "Tipo de carpeta",
     "Decides which records the folder holds. It starts as the project's type and cannot be changed later.": "Decide qué registros guarda la carpeta. Empieza con el tipo del proyecto y no se puede cambiar después.",
+    "Search projects and folders": "Buscar proyectos y carpetas",
+    "No matching projects or folders.": "No hay proyectos ni carpetas que coincidan.",
 }
